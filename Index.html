@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Tracker</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+body { font-family: Arial; background:#f4f6f8; padding:20px; }
+.container { max-width:500px; margin:auto; background:#fff; padding:20px; border-radius:8px; }
+input, button { width:100%; padding:10px; margin:8px 0; }
+button { background:#007bff; color:#fff; border:none; }
+.order { border-bottom:1px solid #ddd; padding:8px 0; }
+.deadline { color:red; font-size:0.9em; }
+</style>
+</head>
+
+<body>
+<div class="container">
+<h2>Order Tracker</h2>
+
+<input id="company" placeholder="Company Name">
+<input id="order" placeholder="Order Details">
+<input id="deadline" type="date">
+<button onclick="addOrder()">Add Order</button>
+
+<h3>Upcoming Orders</h3>
+<div id="orders"></div>
+</div>
+
+<script>
+const KEY = "orders";
+
+// Request notification permission
+if ("Notification" in window) {
+    Notification.requestPermission();
+}
+
+function getOrders() {
+    return JSON.parse(localStorage.getItem(KEY)) || [];
+}
+
+function saveOrders(o) {
+    localStorage.setItem(KEY, JSON.stringify(o));
+}
+
+function addOrder() {
+    const c = company.value;
+    const o = order.value;
+    const d = deadline.value;
+    if (!c || !d) return alert("Company & deadline required");
+
+    const orders = getOrders();
+    orders.push({ c, o, d });
+    saveOrders(orders);
+    displayOrders();
+
+    company.value = order.value = deadline.value = "";
+}
+
+function displayOrders() {
+    orders.innerHTML = "";
+    getOrders()
+        .sort((a,b)=>new Date(a.d)-new Date(b.d))
+        .forEach(x=>{
+            orders.innerHTML += `
+                <div class="order">
+                    <b>${x.c}</b><br>
+                    ${x.o || ""}<br>
+                    <span class="deadline">${x.d}</span>
+                </div>`;
+        });
+}
+
+function checkNotifications() {
+    const today = new Date().toISOString().slice(0,10);
+    getOrders().forEach(x=>{
+        const notify = new Date(x.d);
+        notify.setDate(notify.getDate()-1);
+        if (notify.toISOString().slice(0,10) === today) {
+            new Notification("Order due tomorrow", {
+                body: `${x.c}: ${x.o}`
+            });
+        }
+    });
+}
+
+displayOrders();
+checkNotifications();
+
+// Register service worker
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js");
+}
+</script>
+</body>
+</html>
